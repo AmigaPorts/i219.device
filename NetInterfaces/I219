@@ -1,0 +1,4 @@
+# Intel I219-LM wired Ethernet
+device=i219.device
+unit=0
+configure=dhcp

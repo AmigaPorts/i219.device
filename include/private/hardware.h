@@ -10,6 +10,13 @@ struct I219Hardware {
     struct Node owner;
     UBYTE* registers;
     UBYTE mac[6];
+    UBYTE* dma;
+    ULONG bus_address;
+    BOOL online, engines, link, rx_fragment;
+    void* context;
+    void (*delay)(void*, ULONG);
+    ULONG speed;
+    UWORD rx_consumer, tx_producer, tx_consumer;
 };
 
 struct I219Link {

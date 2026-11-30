@@ -1,8 +1,8 @@
 # i219.device
 
-AmigaOS SANA-II Ethernet driver in development for the Intel I219-LM (8086:15d7).
-The standalone build currently provides I219Info, which reads the station
-address and link status through pcie.library.
+A SANA-II Ethernet driver for the Intel I219-LM (8086:15d7) on AmigaOS 3.x.
+It uses pcie.library and supports Roadshow on the HP EliteBook 840 G5.
 
-Build with the m68k-amigaos toolchain using `cmake -S . -B build` and
-`cmake --build build`. Licensed under MPL-2.0.
+Install `i219.device` in `DEVS:Networks/` and copy `NetInterfaces/I219` to
+`DEVS:NetInterfaces/` for DHCP. Build with the m68k-amigaos toolchain using
+`cmake -S . -B build` and `cmake --build build`. See [sources and licensing](SOURCES.md).
