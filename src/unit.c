@@ -69,11 +69,13 @@ void unitTask(void)
 
     unit->queue = CreateMsgPort();
     unit->timer_port = CreateMsgPort();
-    if (!unit->queue || !unit->timer_port) {
+    unit->delay_port = CreateMsgPort();
+    if (!unit->queue || !unit->timer_port || !unit->delay_port) {
         goto done;
     }
+
     unit->timer = (void*)CreateIORequest(unit->timer_port, sizeof(*unit->timer));
-    unit->delay_timer = (void*)CreateIORequest(unit->timer_port, sizeof(*unit->delay_timer));
+    unit->delay_timer = (void*)CreateIORequest(unit->delay_port, sizeof(*unit->delay_timer));
     if (!unit->timer || !unit->delay_timer) {
         goto done;
     }
@@ -203,6 +205,11 @@ done:
         DeleteMsgPort(unit->timer_port);
         unit->timer_port = NULL;
     }
+    if (unit->delay_port) {
+        DeleteMsgPort(unit->delay_port);
+        unit->delay_port = NULL;
+    }
+
     Forbid();
     unit->running = FALSE;
     if (unit->caller) {

@@ -17,7 +17,8 @@ enum {
     RING_HIGH = 4, RING_LENGTH = 8, HEAD = 0x10, TAIL = 0x18, DESC_CONTROL = 0x28,
     MASTER_DISABLE = 4, MASTER_ACTIVE = 1UL << 19,
     ENGINE_ENABLE = 2, DRIVER_LOADED = 1UL << 28,
-    INTERRUPTS = 0x95  /* TXDW, LSC, RXDMT0, RXT0 */
+    INTERRUPTS = 0x95, /* TXDW, LSC, RXDMT0, RXT0 */
+    PCI_COMMAND = 4, PCI_BUS_MASTER = 4
 };
 
 struct Descriptor {
@@ -126,29 +127,39 @@ static BOOL waitForDrain(struct I219Hardware* nic)
     return FALSE;
 }
 
-BOOL i219Stop(struct I219Hardware* nic)
+BOOL i219Quiesce(struct I219Hardware* nic)
 {
-    if (!nic->engines) {
-        return TRUE;
-    }
+    struct Library* PCIEBase = nic->pci;
 
     nic->online = FALSE;
     stopEngines(nic);
-    if (!waitForDrain(nic)) {
+    BOOL drained = waitForDrain(nic);
+
+    UWORD command = pci_read_config_word(PCI_COMMAND, nic->device);
+    if (command & PCI_BUS_MASTER) {
+        pci_write_config_word(PCI_COMMAND, command & ~PCI_BUS_MASTER, nic->device);
+    }
+    if (!drained || (pci_read_config_word(PCI_COMMAND, nic->device) & PCI_BUS_MASTER)) {
         return FALSE;
     }
 
     writeRegister(nic, RDBAL + RING_LENGTH, 0);
     writeRegister(nic, TDBAL + RING_LENGTH, 0);
-    writeRegister(nic, CTRL, i219Read(nic, CTRL) & ~MASTER_DISABLE);
     writeRegister(nic, CTRL_EXT, i219Read(nic, CTRL_EXT) & ~DRIVER_LOADED);
     (void)i219Read(nic, STATUS);
     nic->engines = FALSE;
     return TRUE;
 }
 
+BOOL i219Stop(struct I219Hardware* nic)
+{
+    return !nic->engines || i219Quiesce(nic);
+}
+
 BOOL i219Start(struct I219Hardware* nic)
 {
+    struct Library* PCIEBase = nic->pci;
+
     if (!nic->dma || nic->engines || !i219UpdateLink(nic)) {
         return FALSE;
     }
@@ -184,6 +195,11 @@ BOOL i219Start(struct I219Hardware* nic)
     // Kaby Lake host transmit arbitration, Intel I218/I219 specification update.
     writeRegister(nic, IOSFPC, i219Read(nic, IOSFPC) | 0x10000);
     writeRegister(nic, TARC, (i219Read(nic, TARC) & ~0x30000000UL) | 0x20000000UL);
+
+    // Install our rings before allowing the controller to issue DMA.
+    if (!pci_set_master(nic->device) || !(pci_read_config_word(PCI_COMMAND, nic->device) & PCI_BUS_MASTER)) {
+        return FALSE;
+    }
 
     writeRegister(nic, CTRL, i219Read(nic, CTRL) & ~MASTER_DISABLE);
     writeRegister(nic, RCTL, (1UL << 26) | (1UL << 15) | ENGINE_ENABLE);

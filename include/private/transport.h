@@ -20,6 +20,7 @@ enum {
 
 ULONG i219Read(struct I219Hardware* nic, ULONG reg);
 BOOL i219Start(struct I219Hardware* nic);
+BOOL i219Quiesce(struct I219Hardware* nic);
 BOOL i219Stop(struct I219Hardware* nic);
 BOOL i219UpdateLink(struct I219Hardware* nic);
 BOOL i219Interrupt(struct I219Hardware* nic);

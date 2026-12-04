@@ -49,11 +49,11 @@ struct I219Unit {
     ULONG ready_signal, number;
     struct MsgPort* queue;
     struct MsgPort* timer_port;
+    struct MsgPort* delay_port;
     struct timerequest* timer;
     struct timerequest* delay_timer;
     struct Interrupt interrupt;
     BYTE irq_signal;
-    UWORD saved_command;
     UBYTE* allocation;
     BOOL ready, running, vectors, server, configured, exclusive, quit, failed;
     UBYTE address[6];

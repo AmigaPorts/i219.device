@@ -12,6 +12,7 @@ static void delayMicros(void* context, ULONG micros)
 {
     struct I219Unit* unit = context;
     struct ExecBase* SysBase = unit->base->exec_base;
+
     unit->delay_timer->tr_node.io_Command = TR_ADDREQUEST;
     unit->delay_timer->tr_time.tv_secs = micros / 1000000;
     unit->delay_timer->tr_time.tv_micro = micros % 1000000;
@@ -56,7 +57,6 @@ BOOL closeHardware(struct I219Unit* unit)
     }
     if (nic->device) {
         i219SetAddress(nic, nic->mac);
-        pci_write_config_word(4, unit->saved_command, unit->board);
         closeI219(nic);
     }
     return TRUE;
@@ -69,14 +69,13 @@ BOOL openHardware(struct I219Unit* unit)
     struct I219Hardware* nic = &unit->hardware;
 
     unit->irq_signal = -1;
-    unit->saved_command = pci_read_config_word(4, unit->board);
     if (!openI219(nic, PCIEBase, unit->board)) {
         return FALSE;
     }
 
     nic->context = unit;
     nic->delay = delayMicros;
-    if (!i219UpdateLink(nic)) {
+    if (!i219Quiesce(nic) || !i219UpdateLink(nic)) {
         return FALSE;
     }
     unit->allocation = AllocateDMAMemoryForBoard(unit->board, I219_DMA_SIZE + 127, MEM_NONCACHEABLE);
@@ -107,5 +106,5 @@ BOOL openHardware(struct I219Unit* unit)
     }
     unit->server = TRUE;
     copyBytes(unit->address, nic->mac, 6);
-    return pci_set_master(unit->board);
+    return TRUE;
 }

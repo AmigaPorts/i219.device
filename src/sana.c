@@ -461,29 +461,20 @@ static BOOL deliverPacket(struct I219Unit* unit, struct I219Opener* opener, stru
 {
     struct ExecBase* SysBase = unit->base->exec_base;
     struct Library* UtilityBase = unit->base->utility_base;
-    unsigned remaining = 0;
 
     Disable();
-    for (struct Node* node = list->lh_Head; node->ln_Succ; node = node->ln_Succ) {
-        ++remaining;
-    }
-    Enable();
-    while (remaining--) {
-        Disable();
-        struct Node* node = RemHead(list);
-
-        if (!node) {
-            Enable();
-            break;
-        }
+    struct Node* node = list->lh_Head;
+    while (node->ln_Succ) {
         struct IOSana2Req* request = (void*)node;
 
         if (request->ios2_BufferManagement != opener ||
             (!orphan && packetType(request->ios2_PacketType) != packetType(type))) {
-            AddTail(list, node);
-            Enable();
+            node = node->ln_Succ;
             continue;
         }
+
+        // AbortIO marks the active request without unlinking it. Keep it
+        // in place until the receive callback accepts it or it is aborted.
         unit->active = request;
         unit->aborted = FALSE;
         Enable();
@@ -510,21 +501,24 @@ static BOOL deliverPacket(struct I219Unit* unit, struct I219Opener* opener, stru
 
         Disable();
         unit->active = NULL;
+        struct Node* next = node->ln_Succ;
         if (unit->aborted) {
+            Remove(node);
             replyRequest(unit, request, IOERR_ABORTED, 0);
-        } else if (!accepted) {
-            AddTail(list, node);
-        } else {
+        } else if (accepted) {
+            Remove(node);
             replyRequest(unit, request, copied ? 0 : S2ERR_NO_RESOURCES, copied ? 0 : S2WERR_BUFF_ERROR);
         }
-        Enable();
         if (accepted) {
+            Enable();
             if (!copied) {
                 reportEvents(unit, S2EVENT_ERROR | S2EVENT_RX | S2EVENT_BUFF);
             }
             return TRUE;
         }
+        node = next;
     }
+    Enable();
     return FALSE;
 }
 
